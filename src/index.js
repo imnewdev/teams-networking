@@ -1,5 +1,8 @@
 import "./style.css";
 
+let editId;
+let allTeams = [];
+
 function $(selector) {
   return document.querySelector(selector);
 }
@@ -21,6 +24,16 @@ function deleteTeamRequest(id) {
       "Content-Type": "application/json"
     },
     body: JSON.stringify({ id: id })
+  }).then(r => r.json());
+}
+
+function updateTeamRequest(team) {
+  return fetch("http://localhost:3000/teams-json/update", {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(team)
   }).then(r => r.json());
 }
 
@@ -52,6 +65,7 @@ function loadTeams() {
   })
     .then(r => r.json())
     .then(teams => {
+      allTeams = teams;
       renderTeams(teams);
     })
     .catch(err => {
@@ -62,24 +76,52 @@ function loadTeams() {
 
 function onSubmit(e) {
   e.preventDefault();
-  const members = $("input[name=members]").value;
-  const promotion = $("#promotion").value;
 
-  const url = $("#url").value;
-  console.warn("url", url);
-  const team = {
-    promotion: $("input[name=promotion]").value,
+  const team = getTeamValues();
+
+  if (editId) {
+    team.id = editId;
+    console.warn("should we edit?", editId, team);
+    updateTeamRequest(team).then(status => {
+      console.warn("status", status);
+      if (status.success) {
+        window.location.reload();
+      }
+    });
+  } else {
+    createTeamRequest(team).then(status => {
+      //console.warn("status", status);
+      if (status.success) {
+        window.location.reload();
+      }
+    });
+  }
+}
+function startEdit(id) {
+  editId = id;
+  const team = allTeams.find(team => team.id === id);
+  console.warn("edit", id, team, allTeams);
+  setTeamValues(team);
+}
+
+function setTeamValues(team) {
+  $("input[name=promotion]").value = team.promotion;
+  $("input[name=members]").value = team.members;
+  $("input[name=projectName]").value = team.name;
+  $("input[name=url]").value = team.url;
+}
+
+function getTeamValues() {
+  const members = $("input[name=members]").value;
+  const name = $("input[name=projectName]").value;
+  const url = $("input[name=url]").value;
+  const promotion = $("input[name=promotion]").value;
+  return {
+    promotion: promotion,
     members: members,
-    name: $("input[name=projectName]").value,
+    name,
     url
   };
-
-  createTeamRequest(team).then(status => {
-    //console.warn("status", status);
-    if (status.success) {
-      window.location.reload();
-    }
-  });
 }
 
 function initEvents() {
@@ -94,6 +136,9 @@ function initEvents() {
           window.location.reload();
         }
       });
+    } else if (e.target.matches("button.edit-btn")) {
+      const id = e.target.dataset.id;
+      startEdit(id);
     }
   });
 }
